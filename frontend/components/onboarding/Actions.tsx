@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, RefreshCw, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { TO_DO } from "@/lib/onboarding";
 import type { Application } from "@/lib/types";
 import Btn from "./Btn";
 
@@ -14,7 +15,7 @@ export default function Actions({ row, busy, onRun, withRefresh = false }: {
   const [reason, setReason] = useState(row.decline_reason ?? "");
   const [notify, setNotify] = useState(false);
   const s = row.status;
-  const next = s === "applicant" || s === "approved" || s === "signed" ? "primary" : "default";
+  const next = TO_DO.includes(s) ? "primary" : "default";
 
   const decline = () => {
     onRun("decline", { reason, notify });
