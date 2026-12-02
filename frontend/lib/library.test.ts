@@ -218,3 +218,24 @@ describe("series and staff tags", () => {
     expect(tagChips(item({ sport: "Basketball", tags: ["basketball", "Hype"] }))).toEqual(["Basketball", "Hype"]);
   });
 });
+
+describe("AI tags", () => {
+  it("merges the main value with the tagged ones, without repeats", async () => {
+    const { mergedValues } = await import("./library");
+    expect(mergedValues("Duke", ["duke", "UNC"])).toEqual(["Duke", "UNC"]);
+    expect(mergedValues(null, undefined)).toEqual([]);
+    expect(mergedValues(null, ["Track"])).toEqual(["Track"]);
+  });
+
+  it("lists checked safety flags only", async () => {
+    const { safetyChips } = await import("./library");
+    expect(safetyChips(null)).toEqual([]);
+    expect(safetyChips({ profanity: false, third_party_logos: true, copyrighted_music: null, minors: null }))
+      .toEqual(["Profanity: No", "Third-party logos: Yes"]);
+  });
+
+  it("offers a Brand filter", async () => {
+    const { FACETS } = await import("./library");
+    expect(FACETS.some((f) => f.key === "brand")).toBe(true);
+  });
+});

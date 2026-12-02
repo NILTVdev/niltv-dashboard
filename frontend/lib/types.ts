@@ -903,6 +903,35 @@ export interface DirectoryPerson {
   collab_views: number | null;
   collab_engagement: number | null;
   last_pulled: string | null;
+  /** Their other current Instagram accounts. */
+  other_handles?: string[];
+  announced_at?: string | null;
+  /** Staff override for the niltv.com list; null = automatic. */
+  show_on_website?: boolean | null;
+  /** Whether the website rule lists them now. */
+  on_website?: boolean;
+}
+
+/** GET /api/athlete-directory/radar */
+export interface RadarPerson {
+  handle: string;
+  display_name: string | null;
+  collab_count: number;
+  first_collab: string | null;
+  last_collab: string | null;
+  channels: string[];
+  latest_permalink: string | null;
+  profile_pic_url: string | null;
+  campus: string | null;
+  school: string | null;
+  sport: string | null;
+  followers: number | null;
+}
+
+export interface RadarPage {
+  since: string;
+  total: number;
+  items: RadarPerson[];
 }
 
 export interface DirectoryPage {
@@ -1038,6 +1067,13 @@ export interface LibraryItem {
   series_name: string | null;
   season: number | null;
   episode: number | null;
+  /** AI tags (migration 039). Empty or null from older syncs. */
+  schools?: string[];
+  sports?: string[];
+  brands?: string[];
+  setting?: string | null;
+  moods?: string[];
+  safety?: LibrarySafety | null;
   athletes: LibraryAthlete[];
   unresolved_handles: string[];
   status: string;
@@ -1051,6 +1087,14 @@ export interface LibraryItem {
   first_seen_at: string;
   last_synced_at: string;
   performance: LibraryPerformance;
+}
+
+/** AI safety flags: true, false, or null when not checked. */
+export interface LibrarySafety {
+  profanity: boolean | null;
+  third_party_logos: boolean | null;
+  copyrighted_music: boolean | null;
+  minors: boolean | null;
 }
 
 export interface LibraryPage {
@@ -1067,7 +1111,8 @@ export interface LibraryFacetValue {
 }
 
 export type LibraryFacetKey =
-  | "sport" | "school" | "channel" | "content_type" | "category" | "sponsor" | "tag" | "series" | "asset_type"
+  | "sport" | "school" | "channel" | "content_type" | "category" | "sponsor" | "brand" | "tag" | "series"
+  | "asset_type"
   | "qc_state" | "athlete";
 
 export type LibraryFacets = Record<LibraryFacetKey, LibraryFacetValue[]>;

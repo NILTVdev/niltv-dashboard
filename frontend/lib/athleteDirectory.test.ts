@@ -117,3 +117,34 @@ describe("clipsTitle", () => {
     expect(clipsTitle(24, 1500)).toBe("Library clips (newest 24 of 1.5K)");
   });
 });
+
+describe("Radar tab", () => {
+  it("reads the tab and start day from the URL", async () => {
+    const { tabFromParams, RADAR_DEFAULT_SINCE } = await import("./athleteDirectory");
+    expect(tabFromParams(params(""))).toEqual({ tab: "athletes", since: RADAR_DEFAULT_SINCE });
+    expect(tabFromParams(params("tab=radar&since=2026-11-01"))).toEqual({ tab: "radar", since: "2026-11-01" });
+    expect(tabFromParams(params("tab=radar&since=nope")).since).toBe(RADAR_DEFAULT_SINCE);
+    expect(tabFromParams(params("tab=other")).tab).toBe("athletes");
+  });
+
+  it("leaves the default start day out of the URL", async () => {
+    const { radarPath, RADAR_DEFAULT_SINCE } = await import("./athleteDirectory");
+    expect(radarPath(RADAR_DEFAULT_SINCE)).toBe("/athletes?tab=radar");
+    expect(radarPath("2026-11-01")).toBe("/athletes?tab=radar&since=2026-11-01");
+  });
+
+  it("shows only columns that have data", async () => {
+    const { radarColumns } = await import("./athleteDirectory");
+    const empty = { school: null, sport: null, followers: null, channels: [], profile_pic_url: null };
+    expect([...radarColumns([empty])]).toEqual([]);
+    const cols = radarColumns([empty, { ...empty, school: "Duke", channels: ["@niltv"] }]);
+    expect(cols.has("school") && cols.has("channels")).toBe(true);
+    expect(cols.has("sport") || cols.has("photo") || cols.has("followers")).toBe(false);
+  });
+
+  it("maps the website switch to a select value", async () => {
+    const { websiteChoice } = await import("./athleteDirectory");
+    expect([websiteChoice(null), websiteChoice(undefined), websiteChoice(true), websiteChoice(false)])
+      .toEqual(["auto", "auto", "on", "off"]);
+  });
+});

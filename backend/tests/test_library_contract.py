@@ -21,6 +21,16 @@ SAMPLE = json.loads((Path(__file__).parent / "fixtures" / "dashboard-library-syn
                     .read_text(encoding="utf-8"))
 
 
+AI_LIST_FIELDS = ("schools", "sports", "brands", "moods")
+AI_FIELDS = AI_LIST_FIELDS + ("setting", "safety")
+SAFETY_KEYS = ("profanity", "third_party_logos", "copyrighted_music", "minors")
+
+
+def _safety(value):
+    """How a sent safety object is stored: every key present, missing ones null."""
+    return None if value is None else {k: value.get(k) for k in SAFETY_KEYS}
+
+
 def _clean(db):
     db.query(LibraryItem).delete()
     db.query(LibrarySyncRun).delete()
@@ -59,6 +69,11 @@ def test_app_sample_is_accepted_and_stored(db):
         assert row.asset_type == item["asset_type"]
         assert (row.series_id, row.series_name) == (item["series_id"], item["series_name"])
         assert (row.season, row.episode) == (item["season"], item["episode"])
+        # AI tags (migration 039): optional, so the sample may or may not carry them.
+        for name in AI_LIST_FIELDS:
+            assert list(getattr(row, name)) == (item.get(name) or [])
+        assert row.setting == item.get("setting")
+        assert row.safety == _safety(item.get("safety"))
 
     run = db.query(LibrarySyncRun).one()
     assert run.ok and run.received == n and run.upserted == n
@@ -74,3 +89,25 @@ def test_app_sample_is_idempotent_and_full_snapshot_removes(db):
     r = client.post("/api/library/sync", headers=KEY, json=first_only)
     assert r.status_code == 200, r.text
     assert r.json() == {"received": 1, "upserted": 1, "removed": len(SAMPLE["items"]) - 1}
+
+
+def test_sample_with_and_without_ai_tags(db):
+    """An older app build sends none of the AI tag fields; a newer one sends
+    all of them. Both shapes sync."""
+    without = copy.deepcopy(SAMPLE)
+    for item in without["items"]:
+        for name in AI_FIELDS:
+            item.pop(name, None)
+    r = client.post("/api/library/sync", headers=KEY, json=without)
+    assert r.status_code == 200, r.text
+
+    tagged = copy.deepcopy(SAMPLE)
+    first = tagged["items"][0]
+    first.update(schools=["Example State"], sports=["Soccer"], brands=["Sample Drinks"],
+                 setting="stadium", moods=["hype"], safety={"profanity": False, "minors": None})
+    r = client.post("/api/library/sync", headers=KEY, json=tagged)
+    assert r.status_code == 200, r.text
+    row = db.query(LibraryItem).filter(LibraryItem.content_id == first["content_id"]).one()
+    db.refresh(row)
+    assert list(row.brands) == ["Sample Drinks"] and row.setting == "stadium"
+    assert row.safety == {"profanity": False, "third_party_logos": None, "copyrighted_music": None, "minors": None}

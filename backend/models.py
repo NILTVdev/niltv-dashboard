@@ -393,8 +393,9 @@ class TrueBluePost(Base):
 
 
 class Ambassador(Base):
-    """Registry of NILTV ambassadors. Discovered from "welcome our new
-    ambassador @x" posts on @niltv (backend/jobs/ambassadors.py) or added by
+    """Registry of NIL TV athletes (the program was called ambassadors; the
+    table and API keep that name). Discovered from welcome announcements on
+    @niltv (backend/jobs/ambassadors.py) or added by
     hand via the admin endpoints. Collab content is attributed through
     ambassador_id on the network post tables — their own post history is
     never copied."""
@@ -408,6 +409,7 @@ class Ambassador(Base):
     ig_username = Column(Text, unique=True)    # lowercased; NULL until known for sheet-only rows
     display_name = Column(Text)
     previous_usernames = Column(Text)          # comma list; trail across handle renames
+    other_usernames = Column(Text)             # comma list; their OTHER current accounts (migration 038)
     campus = Column(Text)                      # matches brand_accounts.campus (OUR channel node)
     school = Column(Text)                      # their university, free text from the sheet
     sport = Column(Text)
@@ -434,6 +436,8 @@ class Ambassador(Base):
     cached_collab_engagement = Column(Integer)  # likes + comments + shares + saves
     cached_last_pulled = Column(TIMESTAMP(timezone=True))
     active = Column(Boolean, nullable=False, server_default="true")
+    # niltv.com athletes list: NULL = automatic, TRUE/FALSE = staff override (migration 038)
+    show_on_website = Column(Boolean)
     notes = Column(Text)
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now())
     updated_at = Column(TIMESTAMP(timezone=True))
@@ -937,6 +941,12 @@ class LibraryItem(Base):
     categories = Column(ARRAY(Text), nullable=False, default=list)
     sponsor = Column(Text)
     tags = Column(ARRAY(Text), nullable=False, default=list)          # migration 037
+    schools = Column(ARRAY(Text), nullable=False, default=list)       # migration 039 (AI tags)
+    sports = Column(ARRAY(Text), nullable=False, default=list)
+    brands = Column(ARRAY(Text), nullable=False, default=list)
+    setting = Column(Text)
+    moods = Column(ARRAY(Text), nullable=False, default=list)
+    safety = Column(JSONB)          # {profanity, third_party_logos, copyrighted_music, minors}: bool | null
     asset_type = Column(Text)                                          # episode | clip | short
     series_id = Column(Text)
     series_name = Column(Text)
