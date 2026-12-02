@@ -409,6 +409,70 @@ def test_update_notes_and_filters(db, fakes):
     assert client.get("/api/applications/?status=bogus", headers=AUTH).status_code == 400
 
 
+def _apply_and_sign(db):
+    app = _apply(db)
+    client.post(f"/api/applications/{app.id}/approve", headers=AUTH)
+    raw = json.dumps(_connect_event()).encode()
+    client.post("/api/applications/webhooks/docusign", content=raw,
+                headers={"Content-Type": "application/json", **_signed_docusign(raw)})
+    return app
+
+
+def test_resend_stripe_link_keeps_the_same_account(db, fakes, secrets):
+    app = _apply_and_sign(db)
+    r = client.post(f"/api/applications/{app.id}/resend-stripe-link", headers=AUTH)
+    assert r.status_code == 200, r.text
+    assert r.json()["link_sent"] is True and r.json()["account_id"] == "acct_TEST1"
+    assert len(fakes["accounts"]) == 1
+    assert len(fakes["mail"]) == 2 and fakes["mail"][0] == fakes["mail"][1]
+    db.expire_all()
+    kinds = [e.kind for e in db.query(Application).one().events]
+    assert kinds.count("stripe_link_sent") == 2
+
+
+def test_resend_stripe_link_needs_a_signed_agreement(db, fakes):
+    app = _apply(db)
+    r = client.post(f"/api/applications/{app.id}/resend-stripe-link", headers=AUTH)
+    assert r.status_code == 409
+    assert fakes["accounts"] == [] and fakes["mail"] == []
+
+
+def test_refresh_catches_a_missed_signature_then_payouts(db, fakes, monkeypatch):
+    app = _apply(db)
+    client.post(f"/api/applications/{app.id}/approve", headers=AUTH)
+    monkeypatch.setattr(docusign, "envelope_status",
+                        lambda env_id: {"status": "completed", "completed_at": "2026-09-09T15:04:05Z"})
+    account = {"id": "acct_TEST1", "payouts_enabled": False,
+               "requirements": {"currently_due": ["external_account"], "past_due": []}}
+    monkeypatch.setattr(stripe_connect, "get_account", lambda acct_id: account)
+
+    r = client.post(f"/api/applications/{app.id}/refresh", headers=AUTH)
+    assert r.status_code == 200, r.text
+    assert r.json()["application"]["status"] == "stripe_pending"
+    assert len(fakes["accounts"]) == 1 and len(fakes["mail"]) == 1
+
+    account.update(payouts_enabled=True, requirements={"currently_due": [], "past_due": []})
+    r = client.post(f"/api/applications/{app.id}/refresh", headers=AUTH)
+    assert r.json()["application"]["status"] == "accepted"
+    assert len(fakes["accounts"]) == 1
+
+
+def test_refresh_keeps_the_row_when_docusign_fails(db, fakes, monkeypatch):
+    app = _apply(db)
+    client.post(f"/api/applications/{app.id}/approve", headers=AUTH)
+
+    def _down(env_id):
+        raise docusign.DocuSignError("timed out")
+    monkeypatch.setattr(docusign, "envelope_status", _down)
+
+    r = client.post(f"/api/applications/{app.id}/refresh", headers=AUTH)
+    assert r.status_code == 200
+    assert r.json()["docusign"]["error"] == "timed out"
+    assert r.json()["application"]["status"] == "agreement_sent"
+    db.expire_all()
+    assert "error" in [e.kind for e in db.query(Application).one().events]
+
+
 # -- Pure helpers -----------------------------------------------------------
 
 def test_stripe_signature_helper(secrets):
