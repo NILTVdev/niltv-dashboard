@@ -1,8 +1,9 @@
 """
 One-off backfill: populate the ambassador registry from historical data.
 
-Runs the same three passes the nightly jobs run (welcome parser over all
-@niltv captions, attribution over every network post, campus inference),
+Runs the same passes the nightly jobs run (welcome parser over all
+@niltv captions with the known alternate accounts linked, approved
+applications linked to registry rows, attribution over every network post, campus inference),
 then the cache precompute — so historical posts show up on the tracking
 page right away. Idempotent: safe to re-run.
 
@@ -29,6 +30,7 @@ from backend.jobs.ambassadors import (
 )
 from backend.jobs.precompute import precompute_ambassador_cache
 from backend.models import Ambassador
+from backend.onboarding.pipeline import backfill_registry_links
 
 logging.basicConfig(
     level=logging.INFO,
@@ -56,6 +58,7 @@ def main():
 
     try:
         scan_counts = scan_welcome_posts(db, accounts=accounts)
+        apps_linked = backfill_registry_links(db)
         stamped = attribute_posts(db)
         campuses = infer_campuses(db)
         precompute_ambassador_cache(db)
@@ -70,6 +73,7 @@ def main():
         print(f"  AMBASSADOR BACKFILL {'(DRY RUN — nothing written)' if args.dry_run else ''}")
         print(f"{'='*72}")
         print(f"  Welcome scan: {scan_counts or 'no welcome posts found'}")
+        print(f"  Approved applications linked: {apps_linked}")
         print(f"  Posts attributed: {stamped}")
         print(f"  Campuses inferred: {campuses}")
         print(f"  Registry ({len(rows)} non-removed):")

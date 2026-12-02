@@ -396,7 +396,7 @@ def test_full_pipeline_to_accepted(db, fakes, secrets):
     app = db.query(Application).one()
     assert app.status == "accepted" and app.accepted_at is not None
     kinds = [e.kind for e in app.events]
-    assert kinds == ["applied", "approved", "agreement_sent", "envelope_completed", "signed",
+    assert kinds == ["applied", "approved", "registry_linked", "agreement_sent", "envelope_completed", "signed",
                      "stripe_account_created", "stripe_link_sent", "envelope_completed",
                      "stripe_updated", "stripe_updated", "accepted"]
     summary = client.get("/api/applications/summary", headers=AUTH).json()

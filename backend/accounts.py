@@ -46,8 +46,9 @@ READ_PREFIXES = {
     "demo": _AGGREGATE,
 }
 # Inside an allowed prefix but still admin-only (account registry, tokens,
-# the athlete export with contact fields).
-ADMIN_ONLY_PREFIXES = ("/api/brand/accounts", "/api/athlete-directory/export.csv")
+# the athlete export with contact fields, the website list).
+ADMIN_ONLY_PREFIXES = ("/api/brand/accounts", "/api/athlete-directory/export.csv",
+                       "/api/athlete-directory/website")
 # Every signed-in account may read itself and change its own password.
 SELF_SERVICE = {("GET", "/api/auth/me"), ("POST", "/api/auth/password")}
 
