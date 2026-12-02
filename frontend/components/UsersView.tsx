@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { UserPlus } from "lucide-react";
 import { cn, fmtDate } from "@/lib/utils";
 import { ROLE_LABEL, type Role } from "@/lib/access";
+import { PasswordField } from "@/components/PasswordField";
 
 interface DashboardUser {
   id: number;
@@ -104,7 +105,7 @@ export default function UsersView() {
 
       <form onSubmit={create} className="mb-6 rounded-xl border bg-white p-4 shadow-sm">
         <div className="mb-3 flex items-center gap-2 font-semibold"><UserPlus className="h-4 w-4" /> Add an account</div>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid items-start gap-2 sm:grid-cols-2 lg:grid-cols-5">
           <input required type="email" placeholder="Email" value={form.email}
                  onChange={(e) => setForm({ ...form, email: e.target.value })}
                  className="h-9 rounded-md border px-3 text-sm" />
@@ -115,10 +116,10 @@ export default function UsersView() {
                   className="h-9 rounded-md border px-2 text-sm bg-white">
             {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
           </select>
-          <input required type="text" minLength={10} placeholder="Starting password (10+ characters)" value={form.password}
-                 autoComplete="new-password"
-                 onChange={(e) => setForm({ ...form, password: e.target.value })}
-                 className="h-9 rounded-md border px-3 text-sm" />
+          <PasswordField required minLength={10} placeholder="Starting password (10+ characters)" value={form.password}
+                         autoComplete="new-password" showStrength
+                         onChange={(password) => setForm({ ...form, password })}
+                         inputClassName="h-9 rounded-md border px-3 text-sm" />
           <button type="submit" disabled={busy}
                   className="h-9 rounded-md bg-[var(--brand)] px-3 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
             Create account
@@ -162,9 +163,11 @@ export default function UsersView() {
                 </td>
                 <td className="px-3 py-2 text-right whitespace-nowrap">
                   {resetFor === u.id ? (
-                    <span className="inline-flex items-center gap-1">
-                      <input type="text" minLength={10} placeholder="New password" value={resetPw} autoComplete="new-password"
-                             onChange={(e) => setResetPw(e.target.value)} className="h-8 w-44 rounded-md border px-2 text-xs" />
+                    <span className="inline-flex items-start gap-1">
+                      <PasswordField minLength={10} placeholder="New password" value={resetPw} autoComplete="new-password"
+                                     aria-label={`New password for ${u.email}`} compact showStrength
+                                     onChange={setResetPw} className="w-48 whitespace-normal"
+                                     inputClassName="h-8 rounded-md border px-2 text-xs" />
                       <button disabled={busy || resetPw.length < 10}
                               onClick={() => { update(u, { password: resetPw }, `Password reset for ${u.email}.`); setResetFor(null); setResetPw(""); }}
                               className="h-8 rounded-md bg-[var(--brand)] px-2 text-xs font-semibold text-white disabled:opacity-50">Save</button>

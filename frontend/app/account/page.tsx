@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ROLE_LABEL, type SessionUser } from "@/lib/access";
+import { PasswordField, PasswordMatch } from "@/components/PasswordField";
 
 export default function AccountPage() {
   const [me, setMe] = useState<SessionUser | null>(null);
@@ -60,12 +61,15 @@ export default function AccountPage() {
       ) : (
         <form onSubmit={submit} className="space-y-3 rounded-xl border bg-white p-4 shadow-sm">
           <div className="font-semibold">Change password</div>
-          <input type="password" required placeholder="Current password" value={current} autoComplete="current-password"
-                 onChange={(e) => setCurrent(e.target.value)} className="h-9 w-full rounded-md border px-3 text-sm" />
-          <input type="password" required minLength={10} placeholder="New password (10+ characters)" value={next} autoComplete="new-password"
-                 onChange={(e) => setNext(e.target.value)} className="h-9 w-full rounded-md border px-3 text-sm" />
-          <input type="password" required minLength={10} placeholder="Repeat new password" value={repeat} autoComplete="new-password"
-                 onChange={(e) => setRepeat(e.target.value)} className="h-9 w-full rounded-md border px-3 text-sm" />
+          <PasswordField required placeholder="Current password" value={current} autoComplete="current-password"
+                         onChange={setCurrent} inputClassName="h-9 w-full rounded-md border px-3 text-sm" />
+          <PasswordField required minLength={10} placeholder="New password (10+ characters)" value={next} autoComplete="new-password"
+                         onChange={setNext} inputClassName="h-9 w-full rounded-md border px-3 text-sm" showStrength />
+          <div>
+            <PasswordField required minLength={10} placeholder="Repeat new password" value={repeat} autoComplete="new-password"
+                           onChange={setRepeat} inputClassName="h-9 w-full rounded-md border px-3 text-sm" />
+            <PasswordMatch password={next} repeat={repeat} />
+          </div>
           {msg && <p className={msg.ok ? "text-sm text-emerald-700" : "text-sm text-red-700"}>{msg.text}</p>}
           <button type="submit" disabled={busy}
                   className="h-9 rounded-md bg-[var(--brand)] px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
