@@ -157,6 +157,8 @@ def test_intake_requires_email(db, fakes):
 def test_honeypot_swallows_bots(db, fakes):
     r = client.post("/api/applications/", json={**FORM, "website": "http://spam"})
     assert r.status_code == 200
+    r = client.post("/api/applications/", json={**FORM, "nilhp": "spam"})
+    assert r.status_code == 200
     assert db.query(Application).count() == 0
 
 

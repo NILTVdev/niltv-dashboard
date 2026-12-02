@@ -45,7 +45,7 @@ _RATE_LIMIT = 8
 _RATE_WINDOW = 3600.0
 _hits: dict[str, deque] = {}
 _MAX_BODY = 64 * 1024
-_HONEYPOT_FIELDS = ("website", "company", "fax")
+_HONEYPOT_FIELDS = ("nilhp", "website", "company", "fax")
 
 
 # nginx appends the connecting address to X-Forwarded-For, so the trusted value

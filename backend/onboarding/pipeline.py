@@ -223,9 +223,6 @@ def _dashboard_base() -> str:
 
 # -- Review -----------------------------------------------------------------
 
-APPROVAL_FIELDS = ("name", "email", "roster link", "a social link")
-
-
 def missing_for_approval(app: Application) -> list[str]:
     """What staff need before Approve is allowed: name, email, roster link,
     and at least one social link."""
