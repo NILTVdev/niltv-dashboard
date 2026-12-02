@@ -1,4 +1,4 @@
-"""Athlete Content Hub: the athlete side (migrations 035, 036).
+"""Athlete Content Hub: the athlete side (migrations 038, 039).
 
 The niltv.com /hub/ page calls these with the site account's ID token as
 ``Authorization: Bearer <jwt>``; there is no API key. The token's verified
