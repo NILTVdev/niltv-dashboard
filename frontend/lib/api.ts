@@ -174,3 +174,12 @@ export async function getAthleteDirectoryPerson(key: string): Promise<DirectoryD
   if (!res.ok) throw new Error(`API ${path} → ${res.status}`);
   return res.json() as Promise<DirectoryDetail>;
 }
+
+// ── Athlete Content Hub (staff side) ──────────────────────────────────────────
+
+import type { HubAsk, HubClaim } from "./types";
+
+export const getHubAsks = (status = "all") =>
+  apiFetchFresh<HubAsk[]>(`/api/hub/asks?status=${encodeURIComponent(status)}`);
+export const getHubQueue = () =>
+  apiFetchFresh<HubClaim[]>("/api/hub/claims?status=submitted");

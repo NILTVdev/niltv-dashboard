@@ -19,6 +19,7 @@ const LINKS = [
   { href: LIBRARY, label: "Library" },
   { href: "/niltv-onboarding", label: "Onboarding" },
   { href: "/community-star", label: "Community Star" },
+  { href: "/content-hub", label: "Content Hub" },
   { href: "/niltv-web-analytics", label: "Web Analytics" },
 ];
 
