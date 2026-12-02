@@ -51,7 +51,7 @@ import re
 import threading
 import time
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Iterable, Optional
 
 from sqlalchemy import func, select, text
@@ -164,6 +164,7 @@ _ATHLETE_COLS = (
 )
 _AMBASSADOR_COLS = (
     Ambassador.id, Ambassador.ig_username, Ambassador.display_name, Ambassador.previous_usernames,
+    Ambassador.other_usernames, Ambassador.announced_at, Ambassador.show_on_website,
     Ambassador.campus, Ambassador.school, Ambassador.sport, Ambassador.year, Ambassador.gender,
     Ambassador.profile_pic_url, Ambassador.status, Ambassador.athlete_id,
     Ambassador.cached_followers, Ambassador.cached_collab_posts, Ambassador.cached_collab_views,
@@ -271,9 +272,15 @@ class _Groups:
         return list(self.members.values())
 
 
+def _split(text: Optional[str]) -> list[str]:
+    return [h for h in (normalize_handle(x) for x in (text or "").split(",")) if h]
+
+
 def _ambassador_handles(a: dict) -> list[str]:
-    raw = [a.get("ig_username")] + (a.get("previous_usernames") or "").split(",")
-    return [h for h in (normalize_handle(x) for x in raw) if h]
+    """Current handle, then alternate accounts, then previous handles."""
+    raw = ([normalize_handle(a.get("ig_username"))] + _split(a.get("other_usernames"))
+           + _split(a.get("previous_usernames")))
+    return list(dict.fromkeys(h for h in raw if h))
 
 
 def merge(records: Records) -> list[dict]:
@@ -455,6 +462,12 @@ def _person(athletes: list[dict], ambassadors: list[dict], applications: list[di
         ig_handle, *(h for m in ambassadors for h in m.get("_igs", ())),
         *(r.get("_ig") for r in (*athletes, *applications))) if h))
 
+    # Their other current Instagram accounts (registry alternate handles).
+    other_handles = list(dict.fromkeys(h for m in ambassadors for h in _split(m.get("other_usernames"))
+                                       if h != ig_handle))
+    announced = [m["announced_at"] for m in ambassadors if m.get("announced_at")]
+    show_on_website = m0.get("show_on_website") if m0 else None
+
     created = [r.get("created_at") for r in (*athletes, *ambassadors, *applications) if r.get("created_at")]
     pulled = [r.get("cached_last_pulled") for r in (*athletes, *ambassadors) if r.get("cached_last_pulled")]
     app_dates = [r.get("created_at") for r in applications if r.get("created_at")]
@@ -469,6 +482,8 @@ def _person(athletes: list[dict], ambassadors: list[dict], applications: list[di
         "application_ids": [r["id"] for r in applications],
         "display_name": _first(a0.get("name"), m0.get("display_name"), app_name,
                                ig_handle and f"@{ig_handle}") or key,
+        # A real name only (display_name falls back to the handle).
+        "name": _first(a0.get("name"), m0.get("display_name"), app_name),
         "sport": _first(a0.get("sport"), m0.get("sport"), p0.get("sport")),
         "school": _first(m0.get("school"), p0.get("university"), ROSTER_SCHOOL if athletes else None),
         "year": _first(a0.get("year"), m0.get("year"), p0.get("year")),
@@ -478,6 +493,9 @@ def _person(athletes: list[dict], ambassadors: list[dict], applications: list[di
         "application_status": _clean(p0.get("status")),
         "ig_handle": ig_handle,
         "ig_handles": ig_handles,
+        "other_handles": other_handles,
+        "announced_at": min(announced) if announced else None,
+        "show_on_website": show_on_website,
         "followers": followers,
         "followers_source": followers_source,
         "followers_as_of": followers_as_of,
@@ -564,6 +582,52 @@ def is_niltv_athlete(p: dict) -> bool:
 
 def niltv_athletes(people: list[dict]) -> list[dict]:
     return [p for p in people if is_niltv_athlete(p)]
+
+
+# niltv.com lists NIL TV athletes announced since the program took that name,
+# unless staff set show_on_website on their registry row.
+WEBSITE_SINCE = datetime(2026, 10, 1, tzinfo=timezone.utc)
+
+
+def on_website(p: dict) -> bool:
+    """The website rule: a NIL TV athlete whose registry row says TRUE, or
+    says nothing (NULL, automatic) and was announced on or after
+    WEBSITE_SINCE. FALSE always hides."""
+    if not is_niltv_athlete(p):
+        return False
+    if p.get("show_on_website") is not None:
+        return bool(p["show_on_website"])
+    announced = p.get("announced_at")
+    return announced is not None and _aware(announced) >= WEBSITE_SINCE
+
+
+def _aware(v: datetime) -> datetime:
+    return v if v.tzinfo else v.replace(tzinfo=timezone.utc)
+
+
+def website_athletes(people: list[dict]) -> list[dict]:
+    """The niltv.com list, in the website contract shape, newest announcement
+    first. People without an Instagram handle are left out (the site keys
+    pages on it)."""
+    out = []
+    for p in people:
+        if not on_website(p) or not p.get("ig_handle"):
+            continue
+        out.append({
+            "key": p["key"],
+            "display_name": p.get("name"),
+            "ig_handle": p["ig_handle"],
+            "other_handles": list(p.get("other_handles") or []),
+            "school": p.get("school"),
+            "sport": p.get("sport"),
+            "year": p.get("year"),
+            "campus": p.get("campus"),
+            "profile_pic_url": p.get("profile_pic_url"),
+            "announced_at": p.get("announced_at"),
+            "followers": p.get("followers"),
+        })
+    out.sort(key=lambda a: (-_ts(a["announced_at"]), a["ig_handle"]))
+    return out
 
 
 def keys_by_handle(people: list[dict]) -> dict[str, str]:

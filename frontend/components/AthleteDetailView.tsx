@@ -6,6 +6,7 @@ import PostsGrid from "./PostsGrid";
 import AthleteAvatar from "./AthleteAvatar";
 import { SelfReported } from "./AthleteDirectoryView";
 import InstagramIcon from "./icons/InstagramIcon";
+import WebsiteSwitch from "./WebsiteSwitch";
 import { fmt, fmtDate } from "@/lib/utils";
 import { Poster } from "./LibraryView";
 import { answerRows, clipsTitle, socialUrl } from "@/lib/athleteDirectory";
@@ -179,7 +180,22 @@ export default function AthleteDetailView({ detail, gridPosts }: Props) {
               Sources: {p.sources.map((s) => SOURCE_LABEL[s]).join(", ")}
               {p.campus ? ` · Campus channel: ${p.campus}` : ""}
               {p.last_pulled ? ` · Last pulled ${fmtDate(p.last_pulled)}` : ""}
+              {p.announced_at ? ` · Announced ${fmtDate(p.announced_at)}` : ""}
             </p>
+            {(p.other_handles ?? []).length > 0 && (
+              <p className="mt-1 text-xs text-[#64748b]">
+                Also on Instagram:{" "}
+                {(p.other_handles ?? []).map((h, i) => (
+                  <span key={h}>
+                    {i > 0 && ", "}
+                    <a href={socialUrl("instagram", h) ?? "#"} target="_blank" rel="noopener noreferrer"
+                       className="text-[var(--brand)] hover:underline">@{h}</a>
+                  </span>
+                ))}
+              </p>
+            )}
+            {/* Admins only: `applications` is null for every other role. */}
+            {applications && <div className="mt-3"><WebsiteSwitch person={p} /></div>}
           </div>
           {p.ig_handle && (
             <a href={socialUrl("instagram", p.ig_handle) ?? "#"} target="_blank" rel="noopener noreferrer"

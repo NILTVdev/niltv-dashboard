@@ -183,3 +183,46 @@ export function humanize(key: string): string {
   const spaced = key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim().toLowerCase();
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
+
+// ── Radar tab (/athletes?tab=radar) ─────────────────────────────────────────
+
+export type DirectoryTab = "athletes" | "radar";
+export const RADAR_DEFAULT_SINCE = "2026-10-01";
+
+/** Which tab the page URL asks for, and the Radar start day (YYYY-MM-DD). */
+export function tabFromParams(params: ParamSource): { tab: DirectoryTab; since: string } {
+  const tab = (params.get("tab") ?? "").trim() === "radar" ? "radar" : "athletes";
+  const since = (params.get("since") ?? "").trim();
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(since) && !Number.isNaN(Date.parse(`${since}T00:00:00Z`));
+  return { tab, since: valid ? since : RADAR_DEFAULT_SINCE };
+}
+
+/** Page URL for the Radar tab; the default start day is left out. */
+export function radarPath(since: string): string {
+  const p = new URLSearchParams({ tab: "radar" });
+  if (since && since !== RADAR_DEFAULT_SINCE) p.set("since", since);
+  return `${DIRECTORY_PATH}?${p.toString()}`;
+}
+
+export type RadarColumn = "school" | "sport" | "followers" | "channels" | "photo";
+
+/** Optional Radar columns that have a value for at least one row. */
+export function radarColumns(items: {
+  school: string | null; sport: string | null; followers: number | null;
+  channels: string[]; profile_pic_url: string | null;
+}[]): Set<RadarColumn> {
+  const cols = new Set<RadarColumn>();
+  for (const r of items) {
+    if (r.school) cols.add("school");
+    if (r.sport) cols.add("sport");
+    if (r.followers != null) cols.add("followers");
+    if (r.channels.length) cols.add("channels");
+    if (r.profile_pic_url) cols.add("photo");
+  }
+  return cols;
+}
+
+/** The website switch as a select value: "auto" | "on" | "off". */
+export function websiteChoice(v: boolean | null | undefined): "auto" | "on" | "off" {
+  return v == null ? "auto" : v ? "on" : "off";
+}

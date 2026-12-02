@@ -5,7 +5,7 @@
  * can cover them.
  */
 
-import type { LibraryAthlete, LibraryFacetKey, LibraryItem, LibraryStatus } from "./types";
+import type { LibraryAthlete, LibraryFacetKey, LibraryItem, LibrarySafety, LibraryStatus } from "./types";
 
 export type LibrarySort = "relevance" | "newest" | "views" | "engaged";
 
@@ -24,6 +24,7 @@ export const FACETS: { key: LibraryFacetKey; label: string }[] = [
   { key: "category", label: "Category" },
   { key: "content_type", label: "Content type" },
   { key: "sponsor", label: "Sponsor" },
+  { key: "brand", label: "Brand" },
   { key: "tag", label: "Tag" },
   { key: "series", label: "Series" },
   { key: "asset_type", label: "Type" },
@@ -168,6 +169,33 @@ export function tagChips(item: LibraryItem): string[] {
     out.push(v);
   }
   return out;
+}
+
+/** The main value first, then the AI-tagged ones, without repeats (any case). */
+export function mergedValues(main: string | null | undefined, more: string[] | null | undefined): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const v of [main, ...(more ?? [])]) {
+    const t = (v ?? "").trim();
+    if (!t || seen.has(t.toLowerCase())) continue;
+    seen.add(t.toLowerCase());
+    out.push(t);
+  }
+  return out;
+}
+
+const SAFETY_LABEL: Record<keyof LibrarySafety, string> = {
+  profanity: "Profanity",
+  third_party_logos: "Third-party logos",
+  copyrighted_music: "Copyrighted music",
+  minors: "Minors",
+};
+
+/** Checked safety flags as "Profanity: No" chips. Unchecked (null) flags are left out. */
+export function safetyChips(safety: LibrarySafety | null | undefined): string[] {
+  if (!safety) return [];
+  return (Object.keys(SAFETY_LABEL) as (keyof LibrarySafety)[]).flatMap((k) =>
+    safety[k] == null ? [] : [`${SAFETY_LABEL[k]}: ${safety[k] ? "Yes" : "No"}`]);
 }
 
 /** "Sample Show · S1 E4", or null when the clip is in no series. */
