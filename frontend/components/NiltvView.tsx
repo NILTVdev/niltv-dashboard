@@ -189,7 +189,7 @@ export default function NiltvView({ profile, networkPosts, networkSummary }: Pro
           <div className="flex items-center gap-3 mb-1">
             {/* NILTV gold accent bar */}
             <div className="w-1 h-7 rounded-full" style={{ background: GOLD }} />
-            <h1 className="text-xl font-bold text-[#0f172a]">NILTV</h1>
+            <h1 className="text-xl font-bold text-[#0f172a]">NIL TV</h1>
             <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: GOLD_LIGHT, color: "#7a5f00" }}>
               THE HOME OF NIL CONTENT
             </span>
