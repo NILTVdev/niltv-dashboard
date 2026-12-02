@@ -3,10 +3,9 @@ import { cn } from "@/lib/utils";
 import type { Application } from "@/lib/types";
 import Btn from "./Btn";
 
-// Decline first, then the next step on the right: filled when the move is
-// staff's (the amber pills), outlined when it only nudges the athlete.
-// Refresh shows in the opened row only; the tab row's Refresh buttons cover
-// the list.
+// decline goes first and the next step goes on the right, filled when it's
+// staff's move and outlined when it just nudges the athlete. refresh only
+// shows in an open row since the refresh buttons by the tabs cover the list
 export default function Actions({ row, busy, onRun, withRefresh = false }: {
   row: Application; busy: boolean; onRun: (a: string, b?: unknown) => void; withRefresh?: boolean;
 }) {

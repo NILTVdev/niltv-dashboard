@@ -5,7 +5,6 @@ import type { Application, ApplicationStep } from "@/lib/types";
 import Actions from "./Actions";
 import Detail from "./Detail";
 
-// One row of the table, and its detail panel when it's open.
 export default function ApplicationRow({ row, open, selected, selectDisabled, busy, onToggle, onSelect, onRun }: {
   row: Application;
   open: boolean;
@@ -66,8 +65,6 @@ export default function ApplicationRow({ row, open, selected, selectDisabled, bu
   );
 }
 
-// One plain dot per step: filled = done, ring = where the row is now, dash =
-// skipped. The status line says the rest; the tooltip spells out each step.
 const DOT: Record<ApplicationStep["state"], string> = {
   done: "bg-slate-600",
   current: "bg-white ring-2 ring-inset ring-slate-600",

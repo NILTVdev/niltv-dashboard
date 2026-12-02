@@ -1,5 +1,3 @@
-// Helpers for the onboarding page. Moved out of OnboardingView so they can be tested.
-
 import type { Application, ApplicationStatus, ReconcileRun } from "./types";
 
 export const STATUS_LABEL: Record<ApplicationStatus, string> = {
@@ -12,18 +10,18 @@ export const STATUS_LABEL: Record<ApplicationStatus, string> = {
   accepted: "Accepted",
 };
 
-// Three tones, by whose move it is: amber = staff, gray = waiting on the
-// athlete (or closed), green = done.
+// three colors based on whose move it is. amber is staff, gray is waiting on
+// the athlete (or closed), and green is done
 const OURS = "bg-amber-50 text-amber-800 ring-amber-200";
 const WAITING = "bg-gray-100 text-gray-600 ring-gray-200";
 const DONE = "bg-emerald-50 text-emerald-800 ring-emerald-200";
 
 export const STATUS_STYLE: Record<ApplicationStatus, string> = {
   applicant: OURS,
-  approved: OURS, // approved, but the agreement has not gone out
+  approved: OURS, // approved but the agreement hasn't gone out yet
   declined: WAITING,
   agreement_sent: WAITING,
-  signed: OURS, // signed, but Stripe has not been started
+  signed: OURS, // signed but Stripe hasn't been started yet
   stripe_pending: WAITING,
   accepted: DONE,
 };
@@ -65,7 +63,6 @@ export function fmtWhen(iso: string | null | undefined): string {
   return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-// How long something has been waiting, in whole days.
 export function ago(iso: string): string {
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
   if (days <= 0) return "today";
@@ -73,8 +70,8 @@ export function ago(iso: string): string {
   return `${days} days ago`;
 }
 
-// The line under the status pill: what the row is waiting on, so staff don't
-// have to open it. alert = it stays stuck until staff do something.
+// the line under the status pill so staff can see what a row is waiting on
+// without opening it. alert means it's stuck until staff do something
 export function waitingOn(r: Application): { text: string; alert?: boolean } | null {
   switch (r.status) {
     case "applicant":
@@ -90,7 +87,7 @@ export function waitingOn(r: Application): { text: string; alert?: boolean } | n
       return { text: "Stripe not started", alert: true };
     case "stripe_pending": {
       const sent = r.stripe_link_sent_at ? `link sent ${ago(r.stripe_link_sent_at)}` : null;
-      // The checklist detail already has Stripe's requirement codes in words.
+      // the checklist detail already has Stripe's requirement codes in plain words
       const needs = r.stripe_requirements_due?.length ? r.progress.find((s) => s.key === "stripe")?.detail : null;
       if (needs) return { text: [needs, sent].filter(Boolean).join(" · ") };
       if (!r.stripe_payouts_enabled && sent) return { text: `Not started, ${sent}` };

@@ -267,7 +267,7 @@ export default function OnboardingView({ initial, summary }: Props) {
           next. One wrapping row used to strand the search box on a second
           line, right-aligned by ml-auto, at tablet widths. */}
       <div className="mb-2 flex flex-wrap items-center gap-2">
-      {/* On a phone the tabs stay on one line and swipe sideways. */}
+      {/* on a phone the tabs stay on one line and scroll sideways */}
       <div className="flex flex-wrap gap-1 rounded-lg bg-gray-100 p-1 w-fit max-w-full max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
         {FILTERS.map((f) => (
           <button
@@ -355,9 +355,8 @@ export default function OnboardingView({ initial, summary }: Props) {
         />
       )}
 
-      {/* On a phone (below sm) the table turns into stacked rows: the header
-          keeps only Select all, and each row is a small grid with the
-          checkbox and chevron beside name, school, status and actions. */}
+      {/* on a phone the table turns into stacked rows, and the header only
+          keeps "Select all" */}
       <div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
         <table className="w-full text-sm max-sm:block">
           <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 max-sm:block">
@@ -373,8 +372,8 @@ export default function OnboardingView({ initial, summary }: Props) {
               <th className="px-3 py-2 max-sm:hidden">Athlete</th>
               <th className="px-3 py-2 max-sm:hidden">School / Sport</th>
               <th className="px-3 py-2 max-sm:hidden">Status</th>
-              {/* Progress and Applied are the first to go below desktop width;
-                  the status line already says where the row is. */}
+              {/* progress and applied hide below desktop width since the status
+                  line already says where the row is */}
               <th className="hidden px-3 py-2 lg:table-cell">Progress</th>
               <th className="hidden px-3 py-2 lg:table-cell">Applied</th>
               <th className="px-3 py-2 text-right max-sm:hidden">Actions</th>
@@ -408,7 +407,7 @@ export default function OnboardingView({ initial, summary }: Props) {
   );
 }
 
-// Shown only when something is not set up; a configured integration says nothing.
+// only shows up when an integration isn't set up
 function Integration({ ok, label }: { ok: boolean; label: string }) {
   if (ok) return null;
   return (
