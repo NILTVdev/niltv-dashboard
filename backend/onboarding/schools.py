@@ -123,23 +123,21 @@ def _norm(v: str) -> str:
 
 
 @lru_cache(maxsize=1)
-def _index() -> tuple[dict[str, str], list[str], dict[str, str]]:
-    """(normalized name -> official, [normalized names], official -> domain)"""
+def _index() -> tuple[dict[str, str], list[str]]:
+    """(normalized name -> official, [normalized names])"""
     try:
         rows = json.loads(DATA.read_text(encoding="utf-8"))
     except OSError:
         rows = []
     by_norm: dict[str, str] = {}
-    domains: dict[str, str] = {}
     for r in rows:
         by_norm.setdefault(_norm(r["n"]), r["n"])
-        domains[r["n"]] = r.get("d", "")
         for alias in (r.get("a") or "").split("|"):
             if alias.strip():
                 by_norm.setdefault(_norm(alias), r["n"])
     for alias, official in ALIASES.items():
         by_norm[_norm(alias)] = official
-    return by_norm, list(by_norm), domains
+    return by_norm, list(by_norm)
 
 
 def canonical(name: Optional[str]) -> tuple[str, bool]:
@@ -147,7 +145,7 @@ def canonical(name: Optional[str]) -> tuple[str, bool]:
     raw = (name or "").strip()
     if not raw:
         return "", False
-    by_norm, keys, _ = _index()
+    by_norm, keys = _index()
     n = _norm(raw)
     if n in by_norm:
         return by_norm[n], True
@@ -160,10 +158,6 @@ def canonical(name: Optional[str]) -> tuple[str, bool]:
     if close:
         return by_norm[close[0]], True
     return raw, False
-
-
-def domain_for(canonical_name: str) -> str:
-    return _index()[2].get(canonical_name, "")
 
 
 def channel_slug(value: Optional[str], school: Optional[str] = None) -> str:

@@ -5,7 +5,7 @@ import { RefreshCw, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Application, ApplicationsSummary, ReconcileRun } from "@/lib/types";
 import {
-  BULK, CATEGORY_SCOPE, FILTERS, countBy, fmtWhen, runLine, scopeLabel,
+  BULK, CATEGORY_SCOPE, FILTERS, countBy, fmtWhen, inTab, runLine, scopeLabel,
   type BulkAction, type BulkProgress,
 } from "@/lib/onboarding";
 import ApplicationRow from "@/components/onboarding/ApplicationRow";
@@ -70,31 +70,20 @@ export default function OnboardingView({ initial, summary }: Props) {
 
   // Counts per school / sport over the rows the status filter leaves in, so the
   // dropdowns read "Duke University (60)" and the labels "Schools (12)".
-  const statusRows = useMemo(
-    () => rows.filter((r) => {
-      if (filter === "open") return r.status !== "declined" && r.status !== "accepted";
-      if (filter === "all") return true;
-      return r.status === filter;
-    }),
-    [rows, filter],
-  );
+  const statusRows = useMemo(() => rows.filter((r) => inTab(r, filter)), [rows, filter]);
   const schools = useMemo(() => countBy(statusRows.map((r) => r.university)), [statusRows]);
   const sports = useMemo(() => countBy(statusRows.map((r) => r.sport)), [statusRows]);
 
   const counts = useMemo(() => {
-    const c: Record<string, number> = { all: rows.length, open: 0 };
-    for (const r of rows) {
-      c[r.status] = (c[r.status] ?? 0) + 1;
-      if (r.status !== "declined" && r.status !== "accepted") c.open += 1;
-    }
+    const c: Record<string, number> = {};
+    for (const f of FILTERS) c[f.key] = rows.filter((r) => inTab(r, f.key)).length;
     return c;
   }, [rows]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase().replace(/^@/, "");
     return rows.filter((r) => {
-      if (filter === "open" && (r.status === "declined" || r.status === "accepted")) return false;
-      if (filter !== "open" && filter !== "all" && r.status !== filter) return false;
+      if (!inTab(r, filter)) return false;
       if (school !== "all" && r.university !== school) return false;
       if (sport !== "all" && r.sport !== sport) return false;
       if (q) {
@@ -140,7 +129,7 @@ export default function OnboardingView({ initial, summary }: Props) {
   const refreshing = !!lastRun && !lastRun.finished_at
     && Date.now() - new Date(lastRun.started_at).getTime() < 15 * 60_000;
 
-  // Filter tab -> reconcile scope. Applicants and declined rows have nothing
+  // Filter tab -> reconcile scope. To do and declined rows have nothing
   // waiting on DocuSign or Stripe.
   const categoryScope = CATEGORY_SCOPE[filter] ?? null;
 

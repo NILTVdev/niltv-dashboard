@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { countBy, runLine, scopeLabel, waitingOn } from "./onboarding";
+import { countBy, inTab, runLine, scopeLabel, waitingOn } from "./onboarding";
 import type { Application, ReconcileRun } from "./types";
 
 // just the fields waitingOn reads
@@ -85,5 +85,19 @@ describe("runLine", () => {
   it("adds up both checks and only mentions errors when there are some", () => {
     expect(runLine(run({ stats: { docusign_checked: 4, stripe_checked: 2, changed: 1 } }))).toBe("6 checked, 1 changed");
     expect(runLine(run({ stats: { docusign_checked: 4, errors: 2 } }))).toBe("4 checked, 0 changed, 2 errors");
+  });
+});
+
+describe("inTab", () => {
+  it("puts rows staff have to act on under To do", () => {
+    expect(inTab(app({ status: "applicant" }), "todo")).toBe(true);
+    expect(inTab(app({ status: "signed" }), "todo")).toBe(true);
+    expect(inTab(app({ status: "agreement_sent" }), "todo")).toBe(false);
+  });
+
+  it("keeps declined and accepted rows out of Open", () => {
+    expect(inTab(app({ status: "stripe_pending" }), "open")).toBe(true);
+    expect(inTab(app({ status: "declined" }), "open")).toBe(false);
+    expect(inTab(app({ status: "accepted" }), "open")).toBe(false);
   });
 });

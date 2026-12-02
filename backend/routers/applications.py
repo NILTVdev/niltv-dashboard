@@ -45,7 +45,7 @@ _RATE_LIMIT = 8
 _RATE_WINDOW = 3600.0
 _hits: dict[str, deque] = {}
 _MAX_BODY = 64 * 1024
-_HONEYPOT_FIELDS = ("website", "company", "fax")
+_HONEYPOT_FIELDS = ("nilhp", "website", "company", "fax")
 UNVERIFIED_EMAIL_MESSAGE = "Confirm your email first, then send the application again."
 LOCKED_MESSAGE = ("Your application is already approved, so we did not change it. "
                   "To update your details, reach us through the contact page.")

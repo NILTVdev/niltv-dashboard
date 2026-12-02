@@ -48,13 +48,23 @@ export const CATEGORY_SCOPE: Record<string, string> = {
 // Filter chips in pipeline order. "open" = everything still moving.
 export const FILTERS: { key: string; label: string }[] = [
   { key: "open", label: "Open" },
-  { key: "applicant", label: "Applicants" },
+  { key: "todo", label: "To do" },
   { key: "agreement_sent", label: "Awaiting signature" },
   { key: "stripe_pending", label: "Stripe pending" },
   { key: "accepted", label: "Accepted" },
   { key: "declined", label: "Declined" },
   { key: "all", label: "All" },
 ];
+
+// the amber statuses, where staff have to do the next step
+export const TO_DO: ApplicationStatus[] = ["applicant", "approved", "signed"];
+
+export function inTab(r: Application, tab: string): boolean {
+  if (tab === "all") return true;
+  if (tab === "open") return r.status !== "declined" && r.status !== "accepted";
+  if (tab === "todo") return TO_DO.includes(r.status);
+  return r.status === tab;
+}
 
 export function fmtWhen(iso: string | null | undefined): string {
   if (!iso) return "";
