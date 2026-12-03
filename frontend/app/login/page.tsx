@@ -38,9 +38,8 @@ export default function LoginPage() {
     <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[var(--brand)] px-4">
       <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#17171c] p-8 shadow-2xl">
         <div className="flex justify-center mb-6">
-          {/* Black-ground export; screen-blended into the dark card. */}
-          <Image src="/niltv-logo.png" alt="NIL TV" width={150} height={56}
-                 className="mix-blend-screen" priority />
+          {/* 2027 logo, 312x100 transparent. 48px tall keeps it sharp at 2x. */}
+          <Image src="/niltv-logo.png" alt="NIL TV" width={150} height={48} priority />
         </div>
         <h1 className="text-center text-lg font-semibold text-white mb-1">
           Network Dashboard

@@ -72,10 +72,9 @@ export default function Navbar() {
     <header className="sticky top-0 z-50 bg-[var(--brand)] text-white shadow-md">
       <div className="max-w-screen-xl mx-auto px-4 h-14 flex items-center gap-3 sm:gap-6">
         <Link href={HOME} className="flex items-center shrink-0">
-          {/* 150x56 export on a black ground; screen-blended so the black
-              drops into the near-black bar. */}
-          <Image src="/niltv-logo.png" alt="NIL TV" width={107} height={40}
-                 className="mix-blend-screen h-8 w-auto sm:h-10" priority />
+          {/* 2027 logo, 312x100 transparent. */}
+          <Image src="/niltv-logo.png" alt="NIL TV" width={125} height={40}
+                 className="h-8 w-auto sm:h-10" priority />
         </Link>
 
         {/* On a narrow screen the links scroll sideways inside the bar
