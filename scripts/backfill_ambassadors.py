@@ -79,7 +79,7 @@ def main():
         print(f"  Registry ({len(rows)} non-removed):")
         for a in rows:
             print(
-                f"    @{a.ig_username:<28} {a.status:<10} campus={a.campus or '—':<12} "
+                f"    @{a.ig_username or '(no handle)':<28} {a.status or '':<10} campus={a.campus or '—':<12} "
                 f"posts={a.cached_collab_posts or 0:<4} views={a.cached_collab_views or 0}"
             )
         print(f"{'='*72}\n")
