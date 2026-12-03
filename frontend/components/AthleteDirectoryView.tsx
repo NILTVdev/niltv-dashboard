@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Download, Search, X } from "lucide-react";
 import { cn, fmt } from "@/lib/utils";
 import {
@@ -17,6 +17,8 @@ interface Props {
   initialPage: DirectoryPage | null;
   facets: DirectoryFacets | null;
   isAdmin: boolean;
+  /** The Athletes | Radar tab bar, drawn under the heading. */
+  tabs?: ReactNode;
 }
 
 const SEARCH_DELAY_MS = 300;
@@ -43,7 +45,7 @@ function Followers({ person }: { person: DirectoryPerson }) {
 const selectClass =
   "min-w-0 rounded-lg border border-[#e2e8f0] bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand)]";
 
-export default function AthleteDirectoryView({ initialFilters, initialPage, facets: initialFacets, isAdmin }: Props) {
+export default function AthleteDirectoryView({ initialFilters, initialPage, facets: initialFacets, isAdmin, tabs }: Props) {
   const [filters, setFilters] = useState<DirectoryFilters>(initialFilters);
   const facets: DirectoryFacets | null = initialFacets;
   const [search, setSearch] = useState(initialFilters.q);
@@ -125,6 +127,8 @@ export default function AthleteDirectoryView({ initialFilters, initialPage, face
           </a>
         )}
       </div>
+
+      {tabs}
 
       {/* Search and filters */}
       <div className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm">

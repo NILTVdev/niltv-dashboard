@@ -153,12 +153,15 @@ export const getCommunityStarSummary = () =>
 // ── Athlete directory ─────────────────────────────────────────────────────────
 // Roster-level: admin + general. The backend adds contact fields for admins only.
 
-import type { DirectoryDetail, DirectoryFacets, DirectoryPage } from "./types";
+import type { DirectoryDetail, DirectoryFacets, DirectoryPage, RadarPage } from "./types";
 
 export const getAthleteDirectory = (query: string) =>
   apiFetch<DirectoryPage>(`/api/athlete-directory/${query ? `?${query}` : ""}`);
 /** includeDeclined is admin-only: the backend answers 403 to anyone else. */
 export const getAthleteDirectoryFacets = () => apiFetch<DirectoryFacets>("/api/athlete-directory/facets");
+/** Collab partners who are not NIL TV athletes and have not applied. */
+export const getAthleteRadar = (since: string) =>
+  apiFetch<RadarPage>(`/api/athlete-directory/radar?since=${encodeURIComponent(since)}`);
 
 /** One person, or null when no record has that key. */
 export async function getAthleteDirectoryPerson(key: string): Promise<DirectoryDetail | null> {

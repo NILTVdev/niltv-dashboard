@@ -1,4 +1,9 @@
-"""Ambassador registry + attributed-content endpoints.
+"""NIL TV athlete registry + attributed-content endpoints.
+
+The program used to be called ambassadors. The path (/api/ambassadors), the
+table and the field names stay as they are: the NIL TV app imports the
+confirmed rows from GET /api/ambassadors/ every day. Messages people read
+say "NIL TV athlete".
 
 Read endpoints back the tracking page; the POST endpoints are the admin
 surface (add / confirm / remove / edit — the welcome parser handles
@@ -15,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from backend.auth import require_api_key
 from backend.database import get_db
-from backend.jobs.ambassadors import attribute_posts, normalize_username
+from backend.jobs.ambassadors import add_other_usernames, attribute_posts, normalize_username, split_handles
 from backend.models import (
     Ambassador,
     AmbassadorSnapshot,
@@ -36,6 +41,8 @@ class AmbassadorOut(BaseModel):
     ig_username: Optional[str]  # NULL for sheet-only rows until the handle is known
     display_name: Optional[str]
     previous_usernames: Optional[str]
+    # Comma list of their other current Instagram accounts (migration 038).
+    other_usernames: Optional[str] = None
     campus: Optional[str]
     campus_source: str
     school: Optional[str]
@@ -52,6 +59,7 @@ class AmbassadorOut(BaseModel):
     athlete_id: Optional[int]
     ig_accessible: Optional[bool]
     active: bool
+    show_on_website: Optional[bool] = None  # null = automatic
     notes: Optional[str]
     # Precomputed cache
     followers: Optional[int] = None
@@ -71,6 +79,7 @@ def _to_out(a: Ambassador) -> AmbassadorOut:
         ig_username=a.ig_username,
         display_name=a.display_name,
         previous_usernames=a.previous_usernames,
+        other_usernames=a.other_usernames,
         campus=a.campus,
         campus_source=a.campus_source,
         school=a.school,
@@ -87,6 +96,7 @@ def _to_out(a: Ambassador) -> AmbassadorOut:
         athlete_id=a.athlete_id,
         ig_accessible=a.ig_accessible,
         active=a.active,
+        show_on_website=a.show_on_website,
         notes=a.notes,
         followers=a.cached_followers,
         bio=a.cached_bio,
@@ -155,6 +165,9 @@ class AmbassadorUpdate(BaseModel):
     status: Optional[str] = None
     athlete_id: Optional[int] = None  # explicit null unlinks
     active: Optional[bool] = None
+    # Comma list (or list) of other current accounts; replaces the stored list.
+    other_usernames: Optional[str | list[str]] = None
+    show_on_website: Optional[bool] = None  # explicit null = automatic
     notes: Optional[str] = None
 
 
@@ -211,7 +224,7 @@ def ambassadors_summary(db: Session = Depends(get_db)):
 def get_ambassador(ambassador_id: int, db: Session = Depends(get_db)):
     a = db.query(Ambassador).filter(Ambassador.id == ambassador_id).first()
     if not a:
-        raise HTTPException(status_code=404, detail="Ambassador not found")
+        raise HTTPException(status_code=404, detail="NIL TV athlete not found")
     return _to_out(a)
 
 
@@ -226,7 +239,7 @@ def list_ambassador_posts(
     migration 026, so nothing is listed twice)."""
     a = db.query(Ambassador).filter(Ambassador.id == ambassador_id).first()
     if not a:
-        raise HTTPException(status_code=404, detail="Ambassador not found")
+        raise HTTPException(status_code=404, detail="NIL TV athlete not found")
 
     out: list[AmbassadorPostOut] = []
     for row in (
@@ -272,7 +285,7 @@ def list_ambassador_snapshots(
     re-import; TikTok/YouTube have no pull pipeline)."""
     a = db.query(Ambassador).filter(Ambassador.id == ambassador_id).first()
     if not a:
-        raise HTTPException(status_code=404, detail="Ambassador not found")
+        raise HTTPException(status_code=404, detail="NIL TV athlete not found")
     cutoff = datetime.now(tz=timezone.utc) - timedelta(days=days)
     rows = (
         db.query(AmbassadorSnapshot)
@@ -333,7 +346,7 @@ def add_ambassador(payload: AmbassadorCreate, db: Session = Depends(get_db)):
 def update_ambassador(ambassador_id: int, payload: AmbassadorUpdate, db: Session = Depends(get_db)):
     a = db.query(Ambassador).filter(Ambassador.id == ambassador_id).first()
     if not a:
-        raise HTTPException(status_code=404, detail="Ambassador not found")
+        raise HTTPException(status_code=404, detail="NIL TV athlete not found")
 
     fields = payload.model_dump(exclude_unset=True)
     now = datetime.now(tz=timezone.utc)
@@ -353,7 +366,7 @@ def update_ambassador(ambassador_id: int, payload: AmbassadorUpdate, db: Session
         if new_username != a.ig_username:
             conflict = db.query(Ambassador).filter(Ambassador.ig_username == new_username).first()
             if conflict:
-                raise HTTPException(status_code=409, detail=f"@{new_username} is already ambassador id {conflict.id}")
+                raise HTTPException(status_code=409, detail=f"@{new_username} is already NIL TV athlete record {conflict.id}")
             if a.ig_username:  # sheet-only rows have no prior handle to trail
                 trail = {u for u in (a.previous_usernames or "").split(",") if u}
                 trail.add(a.ig_username)
@@ -374,7 +387,14 @@ def update_ambassador(ambassador_id: int, payload: AmbassadorUpdate, db: Session
         _validate_athlete(db, fields["athlete_id"])
         a.athlete_id = fields["athlete_id"]
 
-    for key in ROSTER_FIELDS + ("active", "notes"):
+    if "other_usernames" in fields:
+        raw = fields["other_usernames"] or []
+        handles = split_handles(raw if isinstance(raw, str) else ",".join(raw))
+        a.other_usernames = None
+        add_other_usernames(a, handles)
+        reattribute = True
+
+    for key in ROSTER_FIELDS + ("active", "notes", "show_on_website"):
         if key in fields:
             setattr(a, key, fields[key])
 

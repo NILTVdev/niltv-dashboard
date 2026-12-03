@@ -305,8 +305,88 @@ def approve(db: Session, app: Application, by: str = "staff") -> dict:
     app.decline_reason = None
     app.updated_at = now
     record(db, app, "approved", actor="staff", detail={"by": by})
+    link_registry(db, app)
     db.commit()
     return send_agreement(db, app)
+
+
+# -- Registry link ----------------------------------------------------------
+# An approved application is a NIL TV athlete: it gets a confirmed row in the
+# registry (the ambassadors table), so the Athletes page and the app's daily
+# roster import (GET /api/ambassadors/) pick them up. Pending and declined
+# applications never create one.
+
+def _fill_from_application(amb: Ambassador, app: Application) -> bool:
+    """Copy name, school, sport and year onto the registry row where it has none."""
+    name = " ".join(x for x in ((app.first_name or "").strip(), (app.last_name or "").strip()) if x) or None
+    changed = False
+    for column, value in (("display_name", name), ("school", app.university),
+                          ("sport", app.sport), ("year", app.year)):
+        value = (value or "").strip() or None
+        if value and not getattr(amb, column):
+            setattr(amb, column, value)
+            changed = True
+    return changed
+
+
+def link_registry(db: Session, app: Application) -> Optional[Ambassador]:
+    """Create or link the confirmed registry row for an approved application
+    and set applications.ambassador_id. Matches an existing row by the
+    application's Instagram handle (current or alternate). A row staff
+    removed stays removed and unlinked, unless the application itself made
+    it (a re-approval after a decline). Does not commit."""
+    from backend.athlete_directory import normalize_handle as directory_handle
+    from backend.jobs.ambassadors import find_by_handle
+
+    if app.status not in LOCKED_STATUSES:
+        return None
+    now = now_utc()
+    amb = None
+    if app.ambassador_id:
+        amb = db.query(Ambassador).filter(Ambassador.id == app.ambassador_id).first()
+    handle = directory_handle(app.instagram)
+    if amb is None and handle:
+        amb = find_by_handle(db, handle)
+    if amb is not None and amb.status == "removed":
+        if amb.source != "application":
+            log.info("application=%s matches removed registry row %s; left unlinked", app.id, amb.id)
+            return None
+        amb.status = "confirmed"
+        amb.updated_at = now
+    if amb is None:
+        amb = Ambassador(ig_username=handle, status="confirmed", source="application")
+        db.add(amb)
+        _fill_from_application(amb, app)
+        db.flush()
+        record(db, app, "registry_linked", actor="system", detail={"ambassador_id": amb.id, "created": True})
+    else:
+        changed = _fill_from_application(amb, app)
+        if amb.status == "candidate":
+            amb.status = "confirmed"
+            changed = True
+        if changed:
+            amb.updated_at = now
+        if app.ambassador_id != amb.id:
+            record(db, app, "registry_linked", actor="system", detail={"ambassador_id": amb.id, "created": False})
+    app.ambassador_id = amb.id
+    return amb
+
+
+def backfill_registry_links(db: Session) -> int:
+    """Link every approved (or later) application that has no registry row
+    yet. Idempotent; the welcome scan runs it after each brand pull. Returns
+    the number of applications linked."""
+    rows = (db.query(Application)
+            .filter(Application.status.in_(LOCKED_STATUSES), Application.ambassador_id.is_(None))
+            .order_by(Application.id).all())
+    linked = 0
+    for app in rows:
+        if link_registry(db, app) is not None:
+            linked += 1
+    db.commit()
+    if linked:
+        log.info("Registry links: %s approved applications linked", linked)
+    return linked
 
 
 def decline(db: Session, app: Application, reason: str = "", by: str = "staff",
@@ -320,6 +400,13 @@ def decline(db: Session, app: Application, reason: str = "", by: str = "staff",
     app.decline_reason = reason or None
     app.updated_at = now
     record(db, app, "declined", actor="staff", detail={"by": by, "reason": reason, "notified": notify})
+    # A registry row this application's approval created goes with it. Rows
+    # from an announcement or the admin page stay: staff decide those.
+    if app.ambassador_id:
+        amb = db.query(Ambassador).filter(Ambassador.id == app.ambassador_id).first()
+        if amb and amb.source == "application" and amb.status != "removed":
+            amb.status = "removed"
+            amb.updated_at = now
     # An agreement still out for signature is withdrawn so the applicant
     # cannot sign after the decision.
     if app.docusign_envelope_id and app.docusign_status not in ("completed", "voided", "declined")             and docusign.is_configured():

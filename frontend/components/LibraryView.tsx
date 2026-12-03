@@ -7,7 +7,7 @@ import type { LibraryFacetKey, LibraryFacets, LibraryItem, LibraryPage, LibraryS
 import {
   FACETS, LIBRARY_PATH, NO_FILTERS, PAGE_SIZE, SORTS,
   activeFilterCount, athleteHref, athleteLabel, effectiveSort, fmtDuration, libraryQuery,
-  ASSET_TYPE_LABEL, needsTagging, pageQuery, qcLabel, seriesLabel, staffAdminUrl, syncStatusLine, tagChips,
+  ASSET_TYPE_LABEL, mergedValues, needsTagging, pageQuery, qcLabel, seriesLabel, staffAdminUrl, safetyChips, syncStatusLine, tagChips,
   type LibraryFilters, type LibrarySort,
 } from "@/lib/library";
 import { cn, fmt, fmtDate } from "@/lib/utils";
@@ -482,11 +482,15 @@ function ClipDrawer({ item, onClose }: { item: LibraryItem; onClose: () => void 
                 </a>
               )}
             </div>
-            <TagRow label="Sport" values={item.sport ? [item.sport] : []} />
-            <TagRow label="School" values={item.school ? [item.school] : []} />
+            <TagRow label="Sport" values={mergedValues(item.sport, item.sports)} />
+            <TagRow label="School" values={mergedValues(item.school, item.schools)} />
             <TagRow label="Content type" values={types} />
             <TagRow label="Categories" values={item.categories} />
             <TagRow label="Sponsor" values={item.sponsor ? [item.sponsor] : []} />
+            <TagRow label="Brands" values={item.brands ?? []} />
+            <TagRow label="Setting" values={item.setting ? [item.setting] : []} />
+            <TagRow label="Mood" values={item.moods ?? []} />
+            <TagRow label="Safety" values={safetyChips(item.safety)} />
             <TagRow label="Tags" values={item.tags ?? []} />
             <TagRow label="Series" values={seriesLabel(item) ? [seriesLabel(item)!] : []} />
             <TagRow label="Type" values={[ASSET_TYPE_LABEL[item.asset_type ?? "clip"] ?? item.asset_type ?? "Clip"]} />

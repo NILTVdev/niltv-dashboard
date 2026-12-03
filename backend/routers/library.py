@@ -60,7 +60,17 @@ class SyncAthlete(BaseModel):
     handle: Optional[str] = None
 
 
-_LIST_FIELDS = ("keywords", "content_types", "categories", "tags", "athletes", "unresolved_handles")
+class SyncSafety(BaseModel):
+    """AI safety flags (migration 039): each true, false or null (not checked)."""
+    model_config = ConfigDict(extra="ignore")
+    profanity: Optional[bool] = None
+    third_party_logos: Optional[bool] = None
+    copyrighted_music: Optional[bool] = None
+    minors: Optional[bool] = None
+
+
+_LIST_FIELDS = ("keywords", "content_types", "categories", "tags", "athletes", "unresolved_handles",
+                "schools", "sports", "brands", "moods")
 
 
 class SyncItem(BaseModel):
@@ -87,6 +97,13 @@ class SyncItem(BaseModel):
     series_name: Optional[str] = None
     season: Optional[int] = None
     episode: Optional[int] = None
+    # AI tags (migration 039). Optional for the same reason.
+    schools: list[str] = Field(default_factory=list)
+    sports: list[str] = Field(default_factory=list)
+    brands: list[str] = Field(default_factory=list)
+    setting: Optional[str] = None
+    moods: list[str] = Field(default_factory=list)
+    safety: Optional[SyncSafety] = None
     athletes: list[SyncAthlete] = Field(default_factory=list)
     unresolved_handles: list[str] = Field(default_factory=list)
     status: str
@@ -203,6 +220,13 @@ async def sync_library(request: Request, db: Session = Depends(get_db)):
 
 # ── Read side ─────────────────────────────────────────────────────────────────
 
+class Safety(BaseModel):
+    profanity: Optional[bool] = None
+    third_party_logos: Optional[bool] = None
+    copyrighted_music: Optional[bool] = None
+    minors: Optional[bool] = None
+
+
 class Performance(BaseModel):
     matched: bool                   # an Instagram post row was found for ig_post_id
     # Which pull the numbers came from: 'network' (niltv_network_posts) or
@@ -249,6 +273,12 @@ class LibraryItemOut(BaseModel):
     series_name: Optional[str] = None
     season: Optional[int] = None
     episode: Optional[int] = None
+    schools: list[str] = []
+    sports: list[str] = []
+    brands: list[str] = []
+    setting: Optional[str] = None
+    moods: list[str] = []
+    safety: Optional[Safety] = None
     athletes: list[Athlete]
     unresolved_handles: list[str]
     status: str
@@ -275,6 +305,7 @@ _ITEM_COLUMNS = ", ".join(f"li.{c}" for c in (
     "content_id", "stage", "ig_post_id", "channel_id", "channel_name", "title", "caption",
     "summary", "keywords", "sport", "school", "content_type", "content_types", "categories",
     "sponsor", "tags", "asset_type", "series_id", "series_name", "season", "episode",
+    "schools", "sports", "brands", "setting", "moods", "safety",
     "athletes", "unresolved_handles", "status", "qc_state", "poster_url",
     "video_url", "duration_sec", "posted_at", "updated_at", "removed", "first_seen_at",
     "last_synced_at"))
@@ -374,6 +405,7 @@ class Filters(BaseModel):
     content_type: Optional[str] = None
     category: Optional[str] = None
     sponsor: Optional[str] = None
+    brand: Optional[str] = None
     tag: Optional[str] = None
     series: Optional[str] = None
     asset_type: Optional[str] = None
@@ -394,6 +426,7 @@ def _filters_dep(
     content_type: Optional[str] = None,
     category: Optional[str] = None,
     sponsor: Optional[str] = None,
+    brand: Optional[str] = Query(None, description="brand seen or named in the clip (AI tag)"),
     tag: Optional[str] = Query(None, description="staff tag"),
     series: Optional[str] = Query(None, description="series id"),
     asset_type: Optional[str] = Query(None, description="episode | clip | short"),
@@ -406,7 +439,7 @@ def _filters_dep(
     include_removed: bool = False,
 ) -> Filters:
     return Filters(q=(q or "").strip() or None, sport=sport, school=school, channel=channel,
-                   content_type=content_type, category=category, sponsor=sponsor,
+                   content_type=content_type, category=category, sponsor=sponsor, brand=brand,
                    tag=tag, series=series, asset_type=asset_type, athlete=athlete, qc_state=qc_state, needs_tagging=needs_tagging,
                    posted_from=posted_from, posted_to=posted_to, has_video=has_video,
                    include_removed=include_removed)
@@ -426,7 +459,16 @@ def _where(f: Filters, skip: Optional[str] = None) -> tuple[str, dict]:
             params["pq"] = pq
             match = f"({match} OR li.search @@ to_tsquery('simple', :pq))"
         clauses.append(match)
-    for name, col in (("sport", "li.sport"), ("school", "li.school"), ("channel", "li.channel_id"),
+    # School and sport match the single main value or any AI-tagged one.
+    for name, single, many in (("sport", "li.sport", "li.sports"), ("school", "li.school", "li.schools")):
+        val = getattr(f, name)
+        if val is not None and name != skip:
+            clauses.append(f"({single} = :{name} OR {many} @> ARRAY[:{name}]::text[])")
+            params[name] = val
+    if f.brand is not None and skip != "brand":
+        clauses.append("li.brands @> ARRAY[:brand]::text[]")
+        params["brand"] = f.brand
+    for name, col in (("channel", "li.channel_id"),
                       ("sponsor", "li.sponsor"), ("qc_state", "li.qc_state"),
                       ("series", "li.series_id"), ("asset_type", "COALESCE(li.asset_type, 'clip')")):
         val = getattr(f, name)
@@ -514,6 +556,7 @@ class Facets(BaseModel):
     content_type: list[FacetValue]
     category: list[FacetValue]
     sponsor: list[FacetValue]
+    brand: list[FacetValue] = []
     tag: list[FacetValue] = []
     series: list[FacetValue] = []        # value = series id, label = series name
     asset_type: list[FacetValue] = []
@@ -523,14 +566,17 @@ class Facets(BaseModel):
 
 # facet -> (value expression, label expression, FROM addition)
 _FACETS = {
-    "sport": ("li.sport", "li.sport", ""),
-    "school": ("li.school", "li.school", ""),
+    # The single main value and the AI-tagged ones, each clip counted once.
+    "sport": ("sp.v", "sp.v", "CROSS JOIN LATERAL (SELECT DISTINCT v FROM unnest(li.sports || li.sport) AS u(v)) AS sp(v)"),
+    "school": ("sc.v", "sc.v",
+               "CROSS JOIN LATERAL (SELECT DISTINCT v FROM unnest(li.schools || li.school) AS u(v)) AS sc(v)"),
     "channel": ("li.channel_id", "MAX(COALESCE(li.channel_name, li.channel_id))", ""),
     "content_type": ("ct.v", "ct.v",
                      """CROSS JOIN LATERAL unnest(CASE WHEN cardinality(li.content_types) > 0
                             THEN li.content_types ELSE ARRAY[li.content_type] END) AS ct(v)"""),
     "category": ("cat.v", "cat.v", "CROSS JOIN LATERAL unnest(li.categories) AS cat(v)"),
     "sponsor": ("li.sponsor", "li.sponsor", ""),
+    "brand": ("br.v", "br.v", "CROSS JOIN LATERAL unnest(li.brands) AS br(v)"),
     "tag": ("tg.v", "tg.v", "CROSS JOIN LATERAL unnest(li.tags) AS tg(v)"),
     "series": ("li.series_id", "MAX(COALESCE(li.series_name, li.series_id))", ""),
     "asset_type": ("COALESCE(li.asset_type, 'clip')", "COALESCE(li.asset_type, 'clip')", ""),

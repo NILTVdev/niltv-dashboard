@@ -13,11 +13,19 @@ Defaults enforced here, not in the page:
     are not listed, counted, exported or given a detail page.
   * directory.ADMIN_ONLY_FIELDS (NIL deals done and wanted, content
     description) are null in every response to a non-admin.
+
+Two lists sit beside the directory:
+  * /radar      collab partners who are not NIL TV athletes and have not
+                applied (backend/athlete_radar.py). Admin and general.
+  * /website    the niltv.com athletes list, in a fixed contract the website
+                build reads. Admin or service key only (also in
+                accounts.ADMIN_ONLY_PREFIXES). Staff switch a person on, off
+                or back to automatic with POST /{key}/website.
 """
 
 import csv
 import io
-from datetime import datetime
+from datetime import date, datetime, time, timezone
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -26,9 +34,10 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from backend import athlete_directory as directory
+from backend import athlete_radar
 from backend.auth import require_api_key
 from backend.database import get_db
-from backend.models import AmbassadorSnapshot, AthleteSnapshot, NiltvNetworkPost
+from backend.models import Ambassador, AmbassadorSnapshot, AthleteSnapshot, NiltvNetworkPost
 from backend.routers.library import LibraryItemOut, clips_for_handles
 
 router = APIRouter(dependencies=[Depends(require_api_key)])
@@ -71,6 +80,10 @@ class PersonOut(BaseModel):
     collab_views: Optional[int]
     collab_engagement: Optional[int]
     last_pulled: Optional[datetime]
+    other_handles: list[str] = []            # their other current Instagram accounts
+    announced_at: Optional[datetime] = None  # the @niltv welcome post
+    show_on_website: Optional[bool] = None   # staff override; null = automatic
+    on_website: bool = False                 # the result of the website rule
 
 
 class DirectoryPage(BaseModel):
@@ -166,7 +179,7 @@ def is_admin(request: Request) -> bool:
 
 
 def person_out(p: dict, admin: bool) -> PersonOut:
-    out = PersonOut(**p)
+    out = PersonOut(**p, on_website=directory.on_website(p))
     if not admin:
         for name in directory.ADMIN_ONLY_FIELDS:
             setattr(out, name, None)
@@ -292,6 +305,91 @@ def _posts(db: Session, person: dict) -> list[PostOut]:
         media_url=r.media_url, thumbnail_url=r.thumbnail_url, views=r.views, likes=r.likes,
         comments=r.comments, shares=r.shares, saves=r.saves,
     ) for r in rows]
+
+
+class RadarPerson(BaseModel):
+    handle: str
+    display_name: Optional[str]
+    collab_count: int
+    first_collab: Optional[datetime]
+    last_collab: Optional[datetime]
+    channels: list[str]
+    latest_permalink: Optional[str]
+    profile_pic_url: Optional[str]
+    campus: Optional[str]
+    school: Optional[str]
+    sport: Optional[str]
+    followers: Optional[int]
+
+
+class RadarOut(BaseModel):
+    since: date
+    total: int
+    items: list[RadarPerson]
+
+
+@router.get("/radar", response_model=RadarOut)
+def get_radar(
+    since: date = Query(athlete_radar.DEFAULT_SINCE.date(), description="first collab day counted (UTC)"),
+    db: Session = Depends(get_db),
+):
+    """Athletes who collabbed with @niltv or a campus channel since ``since``
+    but are not in the registry and have not applied. Latest collab first."""
+    items = athlete_radar.radar(db, datetime.combine(since, time.min, tzinfo=timezone.utc))
+    return RadarOut(since=since, total=len(items), items=[RadarPerson(**r) for r in items])
+
+
+class WebsiteAthlete(BaseModel):
+    """The website build reads these fields by name: do not rename them."""
+    key: str
+    display_name: Optional[str]
+    ig_handle: str
+    other_handles: list[str]
+    school: Optional[str]
+    sport: Optional[str]
+    year: Optional[str]
+    campus: Optional[str]
+    profile_pic_url: Optional[str]
+    announced_at: Optional[datetime]
+    followers: Optional[int]
+
+
+class WebsiteOut(BaseModel):
+    generated_at: datetime
+    athletes: list[WebsiteAthlete]
+
+
+@router.get("/website", response_model=WebsiteOut)
+def get_website_list(request: Request, db: Session = Depends(get_db)):
+    """The niltv.com athletes list (directory.on_website). Service key or
+    admin only."""
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Your account does not have access to this")
+    athletes = directory.website_athletes(directory.build_directory(db))
+    return WebsiteOut(generated_at=datetime.now(tz=timezone.utc),
+                      athletes=[WebsiteAthlete(**a) for a in athletes])
+
+
+class WebsiteSwitchIn(BaseModel):
+    # true = always listed, false = never listed, null = automatic
+    show_on_website: Optional[bool]
+
+
+@router.post("/{key}/website", response_model=PersonOut)
+def set_website(key: str, payload: WebsiteSwitchIn, request: Request, db: Session = Depends(get_db)):
+    """Set the niltv.com switch on the person's registry row. Admin only (a
+    POST, so accounts.allowed already refuses other roles)."""
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Your account does not have access to this")
+    person = directory.resolve_key(directory.build_directory(db), key)
+    if person is None or not directory.is_niltv_athlete(person) or not person["ambassador_ids"]:
+        raise HTTPException(status_code=404, detail="Athlete not found")
+    row = db.query(Ambassador).filter(Ambassador.id == person["ambassador_ids"][0]).one()
+    row.show_on_website = payload.show_on_website
+    row.updated_at = datetime.now(tz=timezone.utc)
+    db.commit()
+    person = directory.resolve_key(directory.build_directory(db), key)
+    return person_out(person, True)
 
 
 @router.get("/{key}", response_model=PersonDetailOut)
