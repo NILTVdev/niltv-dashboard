@@ -93,16 +93,23 @@ export default function ZoomphPageClient({ posts, summary, authors, impressionsB
   const [account, setAccount] = useState("all");
   const [range, setRange] = useState<RangeKey>("all");
 
-  // Server-side summary for KPIs — updated when account/range filter changes
-  const [kpiSummary, setKpiSummary] = useState<ZoomphSummary[]>(summary);
-  const [timeSeriesData, setTimeSeriesData] = useState<ZoomphDailyImpressions[]>(impressionsByDay);
-  const [tablePosts, setTablePosts] = useState<ZoomphPost[]>(posts);
+  // The server already loaded the unfiltered view (all accounts, all time).
+  // Only a filter needs a fetch; with no filter the page shows the server's
+  // data, so opening the page does not load everything a second time.
+  const filtered = account !== "all" || range !== "all";
+  const [fetchedSummary, setKpiSummary] = useState<ZoomphSummary[]>(summary);
+  const [fetchedSeries, setTimeSeriesData] = useState<ZoomphDailyImpressions[]>(impressionsByDay);
+  const [fetchedPosts, setTablePosts] = useState<ZoomphPost[]>(posts);
+  const kpiSummary = filtered ? fetchedSummary : summary;
+  const timeSeriesData = filtered ? fetchedSeries : impressionsByDay;
+  const tablePosts = filtered ? fetchedPosts : posts;
 
   const sportToHandles = useMemo(() => buildSportToHandles(authors), [authors]);
   const accountNames = useMemo(() => [...new Set(Object.keys(sportToHandles))].sort(), [sportToHandles]);
 
   // Re-fetch all data when account or range changes
   useEffect(() => {
+    if (!filtered) return;
     const startDate = rangeToStartDate(range);
     const handles = account === "all" ? [] : (sportToHandles[account] ?? []);
 
@@ -188,7 +195,7 @@ export default function ZoomphPageClient({ posts, summary, authors, impressionsB
         setTablePosts(merged.slice(0, 500));
       });
     }
-  }, [account, range, sportToHandles]);
+  }, [account, range, filtered, sportToHandles]);
 
   const platforms = useMemo(
     () => [...new Set(tablePosts.map((p) => p.platform).filter(Boolean) as string[])].sort(),
