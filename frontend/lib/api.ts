@@ -34,10 +34,27 @@ async function viewerHeaders(): Promise<Record<string, string>> {
   return backendHeaders(session);
 }
 
+// Backend calls slower than this are logged (Amplify compute logs) with the
+// backend's own Server-Timing, so a slow page can be traced to a route and
+// split into network time vs time spent in the API.
+const SLOW_FETCH_MS = 800;
+
+async function timedFetch(path: string, init: RequestInit): Promise<Response> {
+  const start = performance.now();
+  const res = await fetch(`${BASE}${path}`, init);
+  const ms = performance.now() - start;
+  if (ms >= SLOW_FETCH_MS) {
+    console.warn(`[slow api] ${path} ${res.status} ${Math.round(ms)}ms server-timing=${res.headers.get("server-timing") ?? "-"}`);
+  }
+  return res;
+}
+
 async function apiFetch<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await timedFetch(path, {
     headers: await viewerHeaders(),
-    // Never cached: a disabled or demoted account must see the change on its next page load.
+    // Not cached here: a disabled or demoted account must see the change on
+    // its next page load. The backend caches analytics responses for a few
+    // minutes after its own auth check (backend/response_cache.py).
     cache: "no-store",
   });
   if (!res.ok) throw new Error(`API ${path} → ${res.status}`);
@@ -102,8 +119,13 @@ export const getGSCSummary = (site = "truebluetv") => apiFetch<GSCSummary>(`/api
 
 import type { NetworkScreenSummary, NetworkScreenTopPost } from "./types";
 
+export type NetworkScreenMode = "month" | "mtd" | "rolling30" | "prevmonth";
+
 export const getNetworkScreenSummary = (mode = "month") =>
   apiFetch<NetworkScreenSummary>(`/api/network-screen/summary?mode=${mode}`);
+/** All four comparison windows in one call (the Channels page shows them all). */
+export const getNetworkScreenSummaries = () =>
+  apiFetch<Record<NetworkScreenMode, NetworkScreenSummary>>("/api/network-screen/summaries");
 export const getNetworkScreenTopPosts = (limit = 20) =>
   apiFetch<NetworkScreenTopPost[]>(`/api/network-screen/top-posts?limit=${limit}`);
 
@@ -131,7 +153,7 @@ export const getCampusChannelsSummary = () =>
 import type { Application, ApplicationsSummary } from "./types";
 
 async function apiFetchFresh<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, { headers: await viewerHeaders(), cache: "no-store" });
+  const res = await timedFetch(path, { headers: await viewerHeaders(), cache: "no-store" });
   if (!res.ok) throw new Error(`API ${path} → ${res.status}`);
   return res.json() as Promise<T>;
 }
@@ -172,7 +194,7 @@ export const getAthleteRadar = (since: string) =>
 /** One person, or null when no record has that key. */
 export async function getAthleteDirectoryPerson(key: string): Promise<DirectoryDetail | null> {
   const path = `/api/athlete-directory/${encodeURIComponent(key)}`;
-  const res = await fetch(`${BASE}${path}`, { headers: await viewerHeaders(), cache: "no-store" });
+  const res = await timedFetch(path, { headers: await viewerHeaders(), cache: "no-store" });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`API ${path} → ${res.status}`);
   return res.json() as Promise<DirectoryDetail>;

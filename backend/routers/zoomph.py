@@ -9,6 +9,7 @@ from sqlalchemy import case, cast, Date, func as sqlfunc
 from sqlalchemy.orm import Session
 
 from backend.auth import require_api_key
+from backend.response_cache import cache_lookup
 from backend.config import get_settings
 from backend.database import get_db
 from backend.models import AthletePost, ZoomphPost, ZoomphPostSnapshot
@@ -24,7 +25,8 @@ def _apply_date_filter(query, start_date: Optional[date], end_date: Optional[dat
         query = query.filter(ZoomphPost.posted_at < datetime.combine(end_date, datetime.min.time()))
     return query
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+# cache_lookup runs after the auth check: see backend/response_cache.py.
+router = APIRouter(dependencies=[Depends(require_api_key), Depends(cache_lookup)])
 
 
 class ZoomphOut(BaseModel):

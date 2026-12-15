@@ -1,5 +1,5 @@
 import {
-  getNetworkScreenSummary, getNetworkScreenTopPosts, getYoutubeAnalytics, getYoutubeSummary, getYoutubeVideos,
+  getNetworkScreenSummaries, getNetworkScreenTopPosts, getYoutubeAnalytics, getYoutubeSummary, getYoutubeVideos,
 } from "@/lib/api";
 import NetworkScreenView from "@/components/NetworkScreenView";
 
@@ -12,12 +12,10 @@ interface Props {
 export default async function NiltvChannelsPage({ searchParams }: Props) {
   const raw = (await searchParams).platform;
   const platform = Array.isArray(raw) ? raw[0] : raw;
-  const [monthSummary, mtdSummary, rolling30Summary, prevMonthSummary, topPosts, ytSummary, ytVideos, ytAnalytics] =
+  // One call for the four comparison windows (they share most of their reads).
+  const [summaries, topPosts, ytSummary, ytVideos, ytAnalytics] =
     await Promise.all([
-      getNetworkScreenSummary("month").catch(() => null),
-      getNetworkScreenSummary("mtd").catch(() => null),
-      getNetworkScreenSummary("rolling30").catch(() => null),
-      getNetworkScreenSummary("prevmonth").catch(() => null),
+      getNetworkScreenSummaries().catch(() => null),
       getNetworkScreenTopPosts(20).catch(() => []),
       getYoutubeSummary().catch(() => null),
       getYoutubeVideos(500).catch(() => null),
@@ -26,7 +24,12 @@ export default async function NiltvChannelsPage({ searchParams }: Props) {
 
   return (
     <NetworkScreenView
-      summaries={{ month: monthSummary, mtd: mtdSummary, rolling30: rolling30Summary, prevmonth: prevMonthSummary }}
+      summaries={{
+        month: summaries?.month ?? null,
+        mtd: summaries?.mtd ?? null,
+        rolling30: summaries?.rolling30 ?? null,
+        prevmonth: summaries?.prevmonth ?? null,
+      }}
       topPosts={topPosts}
       youtube={{ summary: ytSummary, videos: ytVideos, analytics: ytAnalytics }}
       initialPlatform={platform}

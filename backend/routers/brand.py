@@ -9,13 +9,15 @@ from sqlalchemy import func as sqlfunc
 from sqlalchemy.orm import Session
 
 from backend.auth import require_api_key
+from backend.response_cache import cache_lookup
 from backend.brand_registry import get_brand_targets
 from backend.database import get_db
 from backend.models import BrandAccount, BrandPost, BrandSnapshot, NiltvNetworkPost, NiltvNetworkPostSnapshot
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+# cache_lookup runs after the auth check: see backend/response_cache.py.
+router = APIRouter(dependencies=[Depends(require_api_key), Depends(cache_lookup)])
 
 
 class BrandSnapshotOut(BaseModel):
