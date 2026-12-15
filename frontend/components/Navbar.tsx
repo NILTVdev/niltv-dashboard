@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { LogOut, UserCircle, Users } from "lucide-react";
 import { canSeePage, HOME, LIBRARY, ROLE_LABEL, type SessionUser } from "@/lib/access";
@@ -24,7 +24,6 @@ const LINKS = [
 
 export default function Navbar() {
   const pathname = usePathname();
-  const router = useRouter();
   const [me, setMe] = useState<SessionUser | null>(null);
 
   // Who is signed in: drives which links show. Re-read on navigation so a
@@ -64,8 +63,10 @@ export default function Navbar() {
 
   async function handleLogout() {
     await fetch("/api/auth", { method: "DELETE" });
-    router.push("/login");
-    router.refresh();
+    // A full page load drops every page the router cached for this account
+    // and renders the login page once (push + refresh rendered twice).
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full load on purpose
+    window.location.assign("/login");
   }
 
   return (

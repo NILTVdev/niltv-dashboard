@@ -9,12 +9,14 @@ from sqlalchemy import func as sqlfunc, text
 from sqlalchemy.orm import Session
 
 from backend.auth import require_api_key
+from backend.response_cache import cache_lookup
 from backend.database import get_db
 from backend.models import NiltvNetworkPost, NiltvNetworkPostSnapshot, TrueBluePost, TrueBlueSnapshot
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+# cache_lookup runs after the auth check: see backend/response_cache.py.
+router = APIRouter(dependencies=[Depends(require_api_key), Depends(cache_lookup)])
 
 # brand_accounts.account key of the manual TrueBlueTV channel (see the
 # upload-csv endpoint). Must match the registry row and the app's roster.

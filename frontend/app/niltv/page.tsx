@@ -10,10 +10,16 @@ export default async function NiltvPage() {
     getNiltvNetworkSummary().catch(() => null),
   ]);
 
+  // The view needs every post for its date-range totals, but never shows the
+  // caption and a few other columns, which are most of the payload.
+  const slimPosts = networkPosts.map((p) => ({
+    ...p, description: null, duration_sec: null, follows: null, views_source: null,
+  }));
+
   return (
     <NiltvView
       profile={profile}
-      networkPosts={networkPosts}
+      networkPosts={slimPosts}
       networkSummary={networkSummary}
     />
   );
