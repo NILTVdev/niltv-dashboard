@@ -27,6 +27,7 @@ from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session
 
 from backend.auth import require_api_key
+from backend.response_cache import cache_lookup
 from backend.config import get_settings
 from backend.database import get_db
 from backend.models import (
@@ -34,7 +35,8 @@ from backend.models import (
     YoutubeVideoAnalytics,
 )
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+# cache_lookup runs after the auth check: see backend/response_cache.py.
+router = APIRouter(dependencies=[Depends(require_api_key), Depends(cache_lookup)])
 
 # A 7-day change may start up to this many days earlier when a nightly pull
 # was missed. Further back, the number would describe a longer period.

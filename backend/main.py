@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.auth import require_api_key
 from backend.config import get_settings
 from backend.onboarding import vote_outbox
+from backend.response_cache import CacheHit, PerfMiddleware, cache_hit_handler
 
 from backend.routers import athletes, snapshots, posts, zoomph, web_analytics, trueblue, reports, brand, ambassadors, network_screen, campus_channels, applications, community_star, community_star_voting, users, youtube, athlete_directory, library
 
@@ -51,6 +52,12 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+# Outermost: times every request and stores/clears the analytics response
+# cache (backend/response_cache.py). A cache hit ends the request through
+# cache_hit_handler after the auth dependency has passed.
+app.add_middleware(PerfMiddleware)
+app.add_exception_handler(CacheHit, cache_hit_handler)
 
 app.include_router(athletes.router, prefix="/api/athletes", tags=["athletes"])
 app.include_router(snapshots.router, prefix="/api/snapshots", tags=["snapshots"])

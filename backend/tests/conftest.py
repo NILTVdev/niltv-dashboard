@@ -8,6 +8,8 @@ get_settings(), the same way database.py reads it, so a DB_HOST set in a .env
 file is checked too. Missing or invalid settings are reported the same way.
 """
 
+import os
+
 import pytest
 from pydantic import ValidationError
 
@@ -40,3 +42,6 @@ def pytest_configure(config):
     # during collection (plain `pytest` from the repo root). pytest_configure
     # still runs then, before any test module is imported.
     require_local_db_host(configured_db_host())
+    # Tests seed rows and read the same URL again, so the response cache is
+    # off unless a test turns it on (test_response_cache.py).
+    os.environ["RESPONSE_CACHE_SECONDS"] = "0"

@@ -21,11 +21,13 @@ from sqlalchemy import func, or_, text
 from sqlalchemy.orm import Session
 
 from backend.auth import require_api_key
+from backend.response_cache import cache_lookup
 from backend.database import get_db
 from backend.models import BrandSnapshot, NiltvNetworkPost, YoutubeVideo
 from backend.routers.youtube import last_in, snapshots_by_channel
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+# cache_lookup runs after the auth check: see backend/response_cache.py.
+router = APIRouter(dependencies=[Depends(require_api_key), Depends(cache_lookup)])
 
 NILTV_ACCOUNT = "niltv"
 
@@ -576,13 +578,32 @@ def _compute_youtube_stats(
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
+Mode = Literal["month", "mtd", "rolling30", "prevmonth"]
+MODES: tuple[str, ...] = ("month", "mtd", "rolling30", "prevmonth")
+
+
 @router.get("/summary", response_model=NetworkScreenSummary)
 def network_screen_summary(
-    mode: Literal["month", "mtd", "rolling30", "prevmonth"] = Query("month"),
+    mode: Mode = Query("month"),
     db: Session = Depends(get_db),
 ):
     now = datetime.now(timezone.utc)
+    return _build_summary(db, mode, now, _weekly_comparison(db, now), snapshots_by_channel(db))
+
+
+@router.get("/summaries", response_model=dict[str, NetworkScreenSummary])
+def network_screen_summaries(db: Session = Depends(get_db)):
+    """All four comparison modes in one call (the Channels page shows them
+    all). The weekly comparison and the YouTube channel snapshots are read
+    once and shared, instead of once per mode."""
+    now = datetime.now(timezone.utc)
     weekly = _weekly_comparison(db, now)
+    yt_snaps = snapshots_by_channel(db)
+    return {mode: _build_summary(db, mode, now, weekly, yt_snaps) for mode in MODES}
+
+
+def _build_summary(db: Session, mode: str, now: datetime,
+                   weekly: WeeklyComparison, yt_snaps: dict) -> NetworkScreenSummary:
     cur_year, cur_month = now.year, now.month
 
     # Prior month
@@ -648,7 +669,6 @@ def network_screen_summary(
     )
 
     # YouTube goes live with its first channel snapshot (run_youtube).
-    yt_snaps = snapshots_by_channel(db)
     if yt_snaps:
         yt_current = _compute_youtube_stats(db, yt_snaps, *cur_args)
         yt_prior = _compute_youtube_stats(db, yt_snaps, *prior_args)

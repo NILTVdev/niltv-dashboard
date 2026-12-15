@@ -8,6 +8,7 @@ from sqlalchemy import func, desc
 from sqlalchemy.orm import Session
 
 from backend.auth import require_api_key
+from backend.response_cache import cache_lookup
 from backend.database import get_db, SessionLocal
 
 logger = logging.getLogger(__name__)
@@ -15,7 +16,8 @@ from backend.models import (
     GA4DailySnapshot, GSCDailyTotal, GSCQuerySnapshot, GSCPageSnapshot,
 )
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+# cache_lookup runs after the auth check: see backend/response_cache.py.
+router = APIRouter(dependencies=[Depends(require_api_key), Depends(cache_lookup)])
 
 
 # ── Pydantic response models ────────────────────────────
