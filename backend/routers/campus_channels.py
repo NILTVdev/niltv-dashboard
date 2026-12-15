@@ -21,10 +21,12 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from backend.auth import require_api_key
+from backend.response_cache import cache_lookup
 from backend.database import get_db
 from backend.models import NiltvNetworkPost, NiltvNetworkPostSnapshot
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+# cache_lookup runs after the auth check: see backend/response_cache.py.
+router = APIRouter(dependencies=[Depends(require_api_key), Depends(cache_lookup)])
 
 # Internal account keys as written into niltv_network_posts.collab_accounts.
 # Note: truebluetv has no underscore here (the IG handle @trueblue_tv does).
