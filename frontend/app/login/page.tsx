@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Image from "next/image";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -24,8 +22,9 @@ export default function LoginPage() {
 
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
-      router.push(data.home ?? "/");
-      router.refresh();
+      // A full page load: the home page renders once (push + refresh rendered
+      // it twice) and nothing from before sign-in stays in the router cache.
+      window.location.assign(data.home ?? "/");
     } else {
       setError(data.error ?? "Invalid email or password.");
       setLoading(false);

@@ -84,8 +84,8 @@ jobs:
             set -a; . ./.env; set +a
             python -m scripts.migrate
 
-            echo "==> Ensuring run_job.sh is executable..."
-            chmod +x scripts/run_job.sh
+            echo "==> Ensuring run_job.sh and keep_warm.sh are executable..."
+            chmod +x scripts/run_job.sh scripts/keep_warm.sh
 
             if [ "$BRANCH" = "dev" ]; then
               echo "==> dev: crontab left untouched (nightly jobs run only from the prod checkout)"
@@ -110,6 +110,7 @@ jobs:
               "25 5 * * * $WRAPPER backend.jobs.run_youtube" \
               "40 5 * * * $WRAPPER backend.jobs.run_youtube_analytics" \
               "0 0 2 * * $WRAPPER backend.jobs.refresh_brand_ig_token" \
+              "*/5 * * * * /home/ubuntu/niltv_dashboard/scripts/keep_warm.sh" \
               | crontab -
 
             echo "==> Restarting uvicorn via systemd..."
